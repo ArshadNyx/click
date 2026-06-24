@@ -507,6 +507,12 @@ class Context:
         # parameter name and both fall back to their default value.
         # Refs: https://github.com/pallets/click/issues/3403
         self._param_default_explicit = {}
+        # Parameters that were explicitly given on the command line, populated
+        # by parse_args from the parser's param_order.  Used during arbitration
+        # to prevent a non-invoked co-named option from overwriting a value that
+        # was already set by the option that was actually invoked.
+        # Refs: https://github.com/pallets/click/issues/2786
+        self._invoked_params: frozenset[Parameter] = frozenset()
         self._exit_stack = ExitStack()
 
     @property
@@ -1320,6 +1326,8 @@ class Command:
 
         parser = self.make_parser(ctx)
         opts, args, param_order = parser.parse_args(args=args)
+
+        ctx._invoked_params = frozenset(param_order)
 
         for param in iter_params_for_processing(param_order, self.get_params(ctx)):
             _, args = param.handle_parse_result(ctx, opts, args)
@@ -2742,10 +2750,27 @@ class Parameter(ABC):
             and existing_default_explicit
             and not self._default_explicit
         )
+        # A co-named option that was NOT explicitly given on the command line
+        # should not overwrite a COMMANDLINE value already set by an option that
+        # WAS given.  Without this guard the non-invoked option reads the shared
+        # opts[name] value (placed there by the invoked option), gets a
+        # COMMANDLINE source, and wins same_source arbitration — discarding any
+        # transformation the invoked option's callback may have applied.
+        # Refs: https://github.com/pallets/click/issues/2786
+        not_invoked_overwriting_commandline = (
+            same_source
+            and source == ParameterSource.COMMANDLINE
+            and not slot_empty
+            and self not in ctx._invoked_params
+        )
         is_winner = (
             slot_empty
             or more_explicit
-            or (same_source and not auto_would_downgrade_explicit)
+            or (
+                same_source
+                and not auto_would_downgrade_explicit
+                and not not_invoked_overwriting_commandline
+            )
         )
 
         if is_winner:
