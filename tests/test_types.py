@@ -81,6 +81,14 @@ def test_float_range_no_clamp_open():
         sneaky.convert("1.5", None, None)
 
 
+def test_range_is_bounded():
+    assert click.IntRange(0, 10).is_bounded is True
+    assert click.IntRange(min=0).is_bounded is False
+    assert click.FloatRange(max=1.0).is_bounded is False
+    assert click.FloatRange(0.0, 1.0).is_bounded is True
+    assert click.IntRange().is_bounded is False
+
+
 @pytest.mark.parametrize(
     ("nargs", "multiple", "default", "expect"),
     [
