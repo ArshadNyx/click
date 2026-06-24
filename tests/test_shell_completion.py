@@ -149,6 +149,32 @@ def test_type_choice():
     assert _get_words(cli, ["-c"], "a2") == ["a2"]
 
 
+def test_long_option_eq_form():
+    """--option=value form returns prefixed completions (zsh/bash regression)."""
+    cli = Command(
+        "cli",
+        params=[Option(["--color"], type=Choice(["auto", "always", "never"]))],
+    )
+    # Joined form: shell keeps "--opt=partial" as one incomplete word (zsh default).
+    # Completions must include the "--opt=" prefix so the shell can replace the
+    # whole token without dropping the option name.
+    assert _get_words(cli, [], "--color=") == [
+        "--color=auto",
+        "--color=always",
+        "--color=never",
+    ]
+    assert _get_words(cli, [], "--color=al") == ["--color=always"]
+
+    # bash COMP_WORDBREAKS splits "--opt=value" → args contain standalone "=".
+    # The "=" must be stripped so _is_incomplete_option can recognise the option.
+    # No prefix is returned here because the shell is handling the boundary itself.
+    assert _get_words(cli, ["--color", "="], "al") == ["always"]
+    assert _get_words(cli, ["--color"], "=") == ["auto", "always", "never"]
+
+    # Space-separated form must still work as before.
+    assert _get_words(cli, ["--color"], "al") == ["always"]
+
+
 def test_choice_special_characters():
     cli = Command("cli", params=[Option(["-c"], type=Choice(["!1", "!2", "+3"]))])
     assert _get_words(cli, ["-c"], "") == ["!1", "!2", "+3"]
