@@ -595,6 +595,10 @@ class _NumberRangeBase(
         self.max_open = max_open
         self.clamp = clamp
 
+    @property
+    def is_bounded(self) -> bool:
+        return self.min is not None and self.max is not None
+
     def to_info_dict(self) -> NumberRangeInfoDict[_FloatValueT_co]:
         return {
             "min": self.min,
