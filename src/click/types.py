@@ -589,6 +589,8 @@ class _NumberRangeBase(
         max_open: bool = False,
         clamp: bool = False,
     ) -> None:
+        if min is not None and max is not None and min > max:
+            raise ValueError(f"'min' ({min}) must not be greater than 'max' ({max}).")
         self.min = min
         self.max = max
         self.min_open = min_open
