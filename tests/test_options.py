@@ -1627,6 +1627,43 @@ def test_default_dual_option_callback(runner, default, args, expected):
 
 
 @pytest.mark.parametrize(
+    ("args", "expected"),
+    [
+        # Only the flag_value option is given — callback return value must survive.
+        (["--fetch"], "foo"),
+        # Both options given — callback still wins (--fetch processed last).
+        (["--custom", "bar", "--fetch"], "foo"),
+        # Only the plain value option is given — no callback involved.
+        (["--custom", "bar"], "bar"),
+        # Neither given — result is None.
+        ([], None),
+    ],
+)
+def test_flag_value_callback_not_overwritten_by_conamed_option(runner, args, expected):
+    """flag_value option callback return value must not be overwritten by the
+    default/unspecified processing of a co-named plain option.
+
+    Regression for https://github.com/pallets/click/issues/2786.
+    """
+    SENTINEL = "$_fetch"
+
+    def callback(ctx, param, value):
+        if value is SENTINEL:
+            return "foo"
+        return value
+
+    @click.command()
+    @click.option("--custom", "custom")
+    @click.option("--fetch", "custom", flag_value=SENTINEL, callback=callback)
+    def cli(custom):
+        click.echo(repr(custom), nl=False)
+
+    result = runner.invoke(cli, args)
+    assert result.exit_code == 0
+    assert result.output == repr(expected)
+
+
+@pytest.mark.parametrize(
     ("flag_value", "envvar_value", "expected"),
     [
         # The envvar match exactly the flag value and is case-sensitive.
