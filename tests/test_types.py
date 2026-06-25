@@ -89,6 +89,15 @@ def test_range_is_bounded():
     assert click.IntRange().is_bounded is False
 
 
+def test_range_is_unbounded():
+    assert click.IntRange().is_unbounded is True
+    assert click.IntRange(min=0).is_unbounded is False
+    assert click.IntRange(0, 10).is_unbounded is False
+    assert click.FloatRange().is_unbounded is True
+    assert click.FloatRange(max=1.0).is_unbounded is False
+    assert click.FloatRange(0.0, 1.0).is_unbounded is False
+
+
 @pytest.mark.parametrize(
     ("nargs", "multiple", "default", "expect"),
     [
