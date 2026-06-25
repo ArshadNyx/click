@@ -283,8 +283,16 @@ class ShellComplete:
         :param incomplete: Value being completed. May be empty.
         """
         ctx = _resolve_context(self.cli, self.ctx_args, self.prog_name, args)
-        obj, incomplete = _resolve_incomplete(ctx, args, incomplete)
-        return obj.shell_complete(ctx, incomplete)
+        obj, incomplete, option_prefix = _resolve_incomplete(ctx, args, incomplete)
+        completions = obj.shell_complete(ctx, incomplete)
+
+        if option_prefix:
+            completions = [
+                CompletionItem(f"{option_prefix}{item.value}", item.type, item.help)
+                for item in completions
+            ]
+
+        return completions
 
     def format_completion(self, item: CompletionItem) -> str:
         """Format a completion item into the form recognized by the
@@ -635,9 +643,10 @@ def _resolve_context(
 
 def _resolve_incomplete(
     ctx: Context, args: list[str], incomplete: str
-) -> tuple[Command | Parameter, str]:
+) -> tuple[Command | Parameter, str, str]:
     """Find the Click object that will handle the completion of the
-    incomplete value. Return the object and the incomplete value.
+    incomplete value. Return the object, the incomplete value, and a
+    prefix string that must be prepended to each completion value.
 
     :param ctx: Invocation context for the command represented by
         the parsed complete args.
@@ -648,18 +657,35 @@ def _resolve_incomplete(
     # value differently. Might keep the value joined, return the "="
     # as a separate item, or return the split name and value. Always
     # split and discard the "=" to make completion easier.
+    option_prefix = ""
+
     if incomplete == "=":
+        # Shell sent "=" as the incomplete word; option name is the last
+        # complete arg already.  No prefix needed because the shell is
+        # handling the word-boundary itself.
         incomplete = ""
     elif "=" in incomplete and _start_of_option(ctx, incomplete):
+        # Shell kept "--opt=partial" as one token (zsh default, and bash
+        # when "=" is not in COMP_WORDBREAKS).  Split it so the option
+        # name goes into args and the partial value becomes incomplete.
+        # Track the prefix so completions are returned as "--opt=value",
+        # which lets the shell replace the whole token correctly.
         name, _, incomplete = incomplete.partition("=")
         args.append(name)
+        option_prefix = f"{name}="
+    elif args and args[-1] == "=" and len(args) >= 2 and _start_of_option(ctx, args[-2]):
+        # bash with "=" in COMP_WORDBREAKS splits "--opt=value" into
+        # ("--opt", "=", "value").  The "=" ends up as the last complete
+        # arg and the value is the incomplete word.  Drop the "=" so
+        # _is_incomplete_option can find the option name directly.
+        args.pop()
 
     # The "--" marker tells Click to stop treating values as options
     # even if they start with the option character. If it hasn't been
     # given and the incomplete arg looks like an option, the current
     # command will provide option name completions.
     if "--" not in args and _start_of_option(ctx, incomplete):
-        return ctx.command, incomplete
+        return ctx.command, incomplete, option_prefix
 
     params = ctx.command.get_params(ctx)
 
@@ -667,14 +693,14 @@ def _resolve_incomplete(
     # value, the option will provide value completions.
     for param in params:
         if _is_incomplete_option(ctx, args, param):
-            return param, incomplete
+            return param, incomplete, option_prefix
 
     # It's not an option name or value. The first argument without a
     # parsed value will provide value completions.
     for param in params:
         if _is_incomplete_argument(ctx, param):
-            return param, incomplete
+            return param, incomplete, option_prefix
 
     # There were no unparsed arguments, the command may be a group that
     # will provide command name completions.
-    return ctx.command, incomplete
+    return ctx.command, incomplete, option_prefix
