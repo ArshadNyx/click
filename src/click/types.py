@@ -607,6 +607,10 @@ class _NumberRangeBase(
     def is_open(self) -> bool:
         return self.min_open or self.max_open
 
+    @property
+    def bounds(self) -> tuple[_FloatValueT_co | None, _FloatValueT_co | None]:
+        return (self.min, self.max)
+
     def to_info_dict(self) -> NumberRangeInfoDict[_FloatValueT_co]:
         return {
             "min": self.min,

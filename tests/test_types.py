@@ -108,6 +108,17 @@ def test_range_is_open():
     assert click.FloatRange(0.0, 1.0).is_open is False
 
 
+def test_range_bounds():
+    assert click.IntRange(0, 10).bounds == (0, 10)
+    assert click.IntRange(min=0).bounds == (0, None)
+    assert click.IntRange(max=10).bounds == (None, 10)
+    assert click.IntRange().bounds == (None, None)
+    assert click.FloatRange(0.0, 1.0).bounds == (0.0, 1.0)
+    assert click.FloatRange(min=0.0).bounds == (0.0, None)
+    assert click.FloatRange(max=1.0).bounds == (None, 1.0)
+    assert click.FloatRange().bounds == (None, None)
+
+
 @pytest.mark.parametrize(
     ("nargs", "multiple", "default", "expect"),
     [
