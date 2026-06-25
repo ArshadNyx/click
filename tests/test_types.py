@@ -70,6 +70,23 @@ def test_func_param_type_uses_value_error_message(error_message, expected):
     assert expected in exc_info.value.message
 
 
+def test_range_min_greater_than_max():
+    with pytest.raises(ValueError, match="'min'.*must not be greater than 'max'"):
+        click.IntRange(min=10, max=1)
+
+    with pytest.raises(ValueError, match="'min'.*must not be greater than 'max'"):
+        click.FloatRange(min=10.0, max=1.0)
+
+    # equal min/max is valid (matches exactly one value)
+    click.IntRange(min=5, max=5)
+
+    # open-ended ranges are valid
+    click.IntRange(min=5)
+    click.IntRange(max=5)
+    click.FloatRange(min=1.0)
+    click.FloatRange(max=1.0)
+
+
 def test_float_range_no_clamp_open():
     with pytest.raises(TypeError):
         click.FloatRange(0, 1, max_open=True, clamp=True)
